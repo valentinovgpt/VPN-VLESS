@@ -326,9 +326,11 @@ def _http_probe_via_proxy(port: int, url: str, timeout: float) -> tuple[bool, fl
     return False, None
 
 
-def _wait_for_port(port: int, timeout: float = 3.0) -> bool:
+def _wait_for_port(port: int, proc: subprocess.Popen, timeout: float = 3.0) -> bool:
     deadline = time.perf_counter() + timeout
     while time.perf_counter() < deadline:
+        if proc.poll() is not None:
+            return False
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.2):
                 return True
@@ -394,7 +396,7 @@ def _run_xray_batch(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        if not _wait_for_port(ports[0], timeout=4.0):
+        if not _wait_for_port(ports[0], proc, timeout=3.0):
             # Batch config failed to start (e.g., one malformed outbound). Split and retry.
             if proc.poll() is None:
                 proc.terminate()
@@ -451,19 +453,38 @@ def probe_candidates_xray(
     rounds: int,
     round_delay: float,
 ) -> dict[str, list[float]]:
-    """Run real end-to-end HTTPS tests through Xray-core in parallel batches."""
+    """Pre-filter by fast TCP connect, then run real end-to-end HTTPS tests through Xray-core in parallel batches."""
+    samples: dict[str, list[float]] = {uri: [] for uri in candidates}
+    if not candidates:
+        return samples
+
+    # Fast 1-round TCP pre-filter removes dead IPs before spawning Xray batches.
+    tcp_alive: list[str] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(50, len(candidates))) as pool:
+        futures = {pool.submit(probe_once_tcp, u, min(2.0, timeout), False): u for u in candidates}
+        for future in concurrent.futures.as_completed(futures):
+            ok, _ = future.result()
+            if ok:
+                tcp_alive.append(futures[future])
+
     convertible: list[tuple[str, dict]] = []
-    for idx, uri in enumerate(candidates):
+    for idx, uri in enumerate(tcp_alive):
         outbound = vless_to_xray_outbound(uri, tag=f"node_{idx}")
         if outbound is not None:
             convertible.append((uri, outbound))
 
-    samples: dict[str, list[float]] = {uri: [] for uri in candidates}
+    if not convertible:
+        return samples
+
     step = max(1, batch_size)
-    for offset in range(0, len(convertible), step):
-        chunk = convertible[offset : offset + step]
-        batch_result = _run_xray_batch(xray_bin, chunk, timeout, rounds, round_delay)
-        samples.update(batch_result)
+    chunks = [convertible[offset : offset + step] for offset in range(0, len(convertible), step)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(chunks))) as pool:
+        batch_futures = [
+            pool.submit(_run_xray_batch, xray_bin, chunk, timeout, rounds, round_delay)
+            for chunk in chunks
+        ]
+        for future in concurrent.futures.as_completed(batch_futures):
+            samples.update(future.result())
     return samples
 
 
