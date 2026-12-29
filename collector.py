@@ -3,26 +3,30 @@ from __future__ import annotations
 import argparse
 import base64
 import concurrent.futures
+import hashlib
 import ipaddress
 import json
 import re
 import socket
 import ssl
+import statistics
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = ROOT / "config" / "sources.txt"
 OUT = ROOT / "public"
-USER_AGENT = "VLESS-Public-Aggregator/2.0 (+https://github.com/valentinovgpt/VPN-VLESS)"
+HISTORY_FILE = OUT / "history.json"
+USER_AGENT = "VLESS-Public-Aggregator/2.1 (+https://github.com/valentinovgpt/VPN-VLESS)"
 MAX_BYTES = 12 * 1024 * 1024
 TIMEOUT = 15
 FETCH_RETRIES = 2
+HISTORY_RETENTION_DAYS = 7
 
 
 def fetch(url: str, timeout: float = TIMEOUT, retries: int = FETCH_RETRIES) -> str:
@@ -117,6 +121,13 @@ def identity(uri: str) -> tuple[str, str, int, tuple[tuple[str, str], ...]] | No
         return None
 
 
+def node_hash(uri: str) -> str:
+    """Anonymous stable identifier for history tracking (does not expose credentials)."""
+    key = identity(uri)
+    raw = repr(key) if key is not None else uri
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
 def deduplicate(links: Iterable[str]) -> list[str]:
     result: list[str] = []
     seen: set[tuple[str, str, int, tuple[tuple[str, str], ...]]] = set()
@@ -136,8 +147,8 @@ def endpoint(uri: str) -> tuple[str, int, dict[str, str]]:
     return parsed.hostname, parsed.port, params
 
 
-def probe_node(uri: str, timeout: float, check_tls: bool = False) -> tuple[bool, float | None]:
-    """Measure TCP connect latency and optionally verify a TLS handshake for security=tls nodes."""
+def probe_once(uri: str, timeout: float, check_tls: bool = False) -> tuple[bool, float | None]:
+    """Measure one TCP connect (and optional TLS handshake for security=tls)."""
     try:
         host, port, params = endpoint(uri)
         start = time.perf_counter()
@@ -154,6 +165,143 @@ def probe_node(uri: str, timeout: float, check_tls: bool = False) -> tuple[bool,
         return True, round(ms, 1)
     except Exception:
         return False, None
+
+
+def probe_candidates(
+    candidates: list[str],
+    timeout: float,
+    workers: int,
+    rounds: int,
+    round_delay: float,
+    check_tls: bool = False,
+) -> dict[str, list[float]]:
+    """Run multi-round probes. Only nodes surviving Round 1 proceed to subsequent rounds."""
+    rounds = max(1, rounds)
+    samples: dict[str, list[float]] = {u: [] for u in candidates}
+    active = list(candidates)
+
+    for round_idx in range(rounds):
+        if not active:
+            break
+        if round_idx > 0 and round_delay > 0:
+            time.sleep(round_delay)
+        next_active: list[str] = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(workers, len(active)))) as pool:
+            futures = {pool.submit(probe_once, u, timeout, check_tls): u for u in active}
+            for future in concurrent.futures.as_completed(futures):
+                uri = futures[future]
+                ok, latency = future.result()
+                if ok and latency is not None:
+                    samples[uri].append(latency)
+                    next_active.append(uri)
+        # Round 1 filters out dead nodes; later rounds keep probing Round-1 survivors to measure drop rate & jitter.
+        if round_idx == 0:
+            active = next_active
+
+    return samples
+
+
+def load_history(path: Path = HISTORY_FILE) -> dict[str, dict]:
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("nodes"), dict):
+            return data["nodes"]
+    except Exception:
+        pass
+    return {}
+
+
+def update_history(
+    history: dict[str, dict],
+    samples: dict[str, list[float]],
+    rounds: int,
+    now_dt: datetime,
+) -> dict[str, dict]:
+    """Update per-node uptime history and prune stale nodes."""
+    now_iso = now_dt.isoformat(timespec="seconds")
+    cutoff = now_dt - timedelta(days=HISTORY_RETENTION_DAYS)
+    updated: dict[str, dict] = {}
+
+    # Preserve recent entries from previous runs
+    for key, rec in history.items():
+        try:
+            last_dt = datetime.fromisoformat(rec.get("last_seen_utc", ""))
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=timezone.utc)
+            if last_dt >= cutoff:
+                updated[key] = dict(rec)
+        except Exception:
+            continue
+
+    for uri, latencies in samples.items():
+        key = node_hash(uri)
+        rec = updated.get(
+            key,
+            {
+                "seen_runs": 0,
+                "ok_runs": 0,
+                "streak": 0,
+                "ema_ms": None,
+                "last_seen_utc": now_iso,
+            },
+        )
+        passed_all = len(latencies) == rounds
+        rec["seen_runs"] = int(rec.get("seen_runs", 0)) + 1
+        if passed_all:
+            med = float(statistics.median(latencies))
+            rec["ok_runs"] = int(rec.get("ok_runs", 0)) + 1
+            rec["streak"] = int(rec.get("streak", 0)) + 1
+            prev_ema = rec.get("ema_ms")
+            rec["ema_ms"] = round(med if prev_ema is None else (0.6 * med + 0.4 * float(prev_ema)), 1)
+        else:
+            rec["streak"] = 0
+        rec["last_seen_utc"] = now_iso
+        updated[key] = rec
+
+    return updated
+
+
+def stability_score(
+    latencies: list[float],
+    rounds: int,
+    hist: dict | None,
+) -> tuple[int, float, dict]:
+    """Compute ranking key (tier, score) where lower is better.
+
+    Tier 0: passed 100% of probe rounds (zero drops).
+    Tier 1: passed at least 1 round but had drops (fallback only).
+    """
+    ok_count = len(latencies)
+    med = round(float(statistics.median(latencies)), 1)
+    min_ms = round(min(latencies), 1)
+    max_ms = round(max(latencies), 1)
+    jitter = round(max_ms - min_ms, 1)
+
+    seen_runs = int(hist.get("seen_runs", 1)) if hist else 1
+    ok_runs = int(hist.get("ok_runs", 1 if ok_count == rounds else 0)) if hist else (1 if ok_count == rounds else 0)
+    streak = int(hist.get("streak", 1 if ok_count == rounds else 0)) if hist else (1 if ok_count == rounds else 0)
+    uptime_ratio = ok_runs / max(1, seen_runs)
+
+    tier = 0 if ok_count == rounds else 1
+    drop_penalty = (rounds - ok_count) * 500.0
+    # Lower score = lower latency, lower jitter, higher historical uptime, longer unbroken streak.
+    score = round(
+        med + (1.5 * jitter) + ((1.0 - uptime_ratio) * 300.0) - (min(streak, 8) * 8.0) + drop_penalty,
+        1,
+    )
+    meta = {
+        "median_ms": med,
+        "min_ms": min_ms,
+        "max_ms": max_ms,
+        "jitter_ms": jitter,
+        "probe_ok": f"{ok_count}/{rounds}",
+        "streak": streak,
+        "uptime_pct": round(uptime_ratio * 100.0, 1),
+        "score": score,
+    }
+    return tier, score, meta
 
 
 def fetch_source(url: str) -> tuple[list[str], dict]:
@@ -176,13 +324,15 @@ def load_sources(path: Path = SOURCES) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Collect and publish public VLESS subscription links.")
+    parser = argparse.ArgumentParser(description="Collect and publish the most stable public VLESS nodes.")
     parser.add_argument("--no-tcp-check", action="store_true", help="skip TCP reachability checks")
     parser.add_argument("--check-tls", action="store_true", help="also perform TLS handshake check for security=tls nodes")
-    parser.add_argument("--timeout", type=float, default=3.5, help="network timeout per node in seconds")
+    parser.add_argument("--timeout", type=float, default=2.5, help="network timeout per probe in seconds")
+    parser.add_argument("--rounds", type=int, default=3, help="number of probe rounds to measure stability")
+    parser.add_argument("--round-delay", type=float, default=1.5, help="delay in seconds between probe rounds")
     parser.add_argument("--workers", type=int, default=40, help="parallel probe workers")
     parser.add_argument("--max-candidates", type=int, default=1000, help="maximum unique candidates to probe")
-    parser.add_argument("--max-nodes", type=int, default=500, help="maximum published nodes")
+    parser.add_argument("--max-nodes", type=int, default=20, help="maximum published nodes")
     args = parser.parse_args(argv)
 
     source_urls = load_sources()
@@ -209,29 +359,54 @@ def main(argv: list[str] | None = None) -> int:
         print("[ERROR] No valid VLESS links collected. Existing published output is left untouched.")
         return 2
 
+    now_dt = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat(timespec="seconds")
     candidates = unique[: max(1, args.max_candidates)]
-    checked: list[tuple[str, float | None]] = []
-    if args.no_tcp_check:
-        checked = [(u, None) for u in candidates]
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-            futures = {pool.submit(probe_node, u, args.timeout, args.check_tls): u for u in candidates}
-            for future in concurrent.futures.as_completed(futures):
-                ok, latency = future.result()
-                if ok:
-                    checked.append((futures[future], latency))
+    rounds = max(1, args.rounds)
 
-    # If all probes fail, publish syntactically valid candidates rather than wiping
-    # a feed due to a transient GitHub Actions/network restriction.
+    ranked: list[tuple[int, float, str, dict]] = []
     probe_fallback = False
-    if not checked:
-        checked = [(u, None) for u in candidates]
-        probe_fallback = True
+    stable_zero_drop_count = 0
 
-    checked.sort(key=lambda item: (item[1] is None, item[1] if item[1] is not None else 10**9))
-    checked = checked[: max(1, args.max_nodes)]
-    uris = [u for u, _ in checked]
-    latencies = [lat for _, lat in checked if lat is not None]
+    if args.no_tcp_check:
+        for uri in candidates[: max(1, args.max_nodes)]:
+            ranked.append((0, 0.0, uri, {"median_ms": None, "jitter_ms": None, "probe_ok": "skipped"}))
+    else:
+        samples = probe_candidates(
+            candidates,
+            timeout=args.timeout,
+            workers=args.workers,
+            rounds=rounds,
+            round_delay=args.round_delay,
+            check_tls=args.check_tls,
+        )
+        history = load_history()
+        updated_history = update_history(history, samples, rounds=rounds, now_dt=now_dt)
+
+        for uri, latencies in samples.items():
+            if not latencies:
+                continue
+            tier, score, meta = stability_score(latencies, rounds=rounds, hist=updated_history.get(node_hash(uri)))
+            if tier == 0:
+                stable_zero_drop_count += 1
+            ranked.append((tier, score, uri, meta))
+
+        if not ranked:
+            probe_fallback = True
+            for uri in candidates[: max(1, args.max_nodes)]:
+                ranked.append((2, 10**9, uri, {"median_ms": None, "jitter_ms": None, "probe_ok": f"0/{rounds}"}))
+        else:
+            ranked.sort(key=lambda item: (item[0], item[1]))
+            OUT.mkdir(parents=True, exist_ok=True)
+            HISTORY_FILE.write_text(
+                json.dumps({"updated_at_utc": now_iso, "nodes": updated_history}, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+    selected = ranked[: max(1, args.max_nodes)]
+    uris = [uri for _, _, uri, _ in selected]
+    medians = [meta["median_ms"] for _, _, _, meta in selected if meta.get("median_ms") is not None]
+    jitters = [meta["jitter_ms"] for _, _, _, meta in selected if meta.get("jitter_ms") is not None]
 
     OUT.mkdir(parents=True, exist_ok=True)
     plain = "\n".join(uris) + "\n"
@@ -239,32 +414,34 @@ def main(argv: list[str] | None = None) -> int:
     (OUT / "vless.txt").write_text(plain, encoding="utf-8")
     (OUT / "sub.txt").write_text(encoded, encoding="ascii")
 
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     report = {
-        "updated_at_utc": now,
+        "updated_at_utc": now_iso,
         "sources_configured": len(source_urls),
         "sources_succeeded": sum(1 for x in source_stats if x["error"] is None),
         "collected_valid_total": len(all_links),
         "duplicates_removed": duplicates_removed,
         "collected_valid_unique": len(unique),
         "probed_candidates": len(candidates),
+        "probe_rounds": rounds if not args.no_tcp_check else 0,
+        "stable_zero_drop_nodes": stable_zero_drop_count,
         "published": len(uris),
         "tcp_check_enabled": not args.no_tcp_check,
         "tls_check_enabled": bool(args.check_tls and not args.no_tcp_check),
         "tcp_check_fallback_used": probe_fallback,
-        "min_latency_ms": min(latencies) if latencies else None,
-        "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
-        "note": "TCP/TLS reachability is not a full end-to-end VPN traffic test.",
+        "min_median_ms": min(medians) if medians else None,
+        "avg_median_ms": round(sum(medians) / len(medians), 1) if medians else None,
+        "avg_jitter_ms": round(sum(jitters) / len(jitters), 1) if jitters else None,
+        "note": "Multi-round TCP/TLS probing with historical uptime tracking; not a full Xray tunnel test.",
         "sources": source_stats,
         "nodes": [
-            {"index": i + 1, "latency_ms": latency}
-            for i, (_, latency) in enumerate(checked)
+            {"index": i + 1, **meta}
+            for i, (_, _, _, meta) in enumerate(selected)
         ],
     }
     (OUT / "status.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
-        f"[DONE] total={len(all_links)} unique={len(unique)} dedup={duplicates_removed} "
-        f"published={len(uris)} tcp_fallback={probe_fallback}"
+        f"[DONE] total={len(all_links)} unique={len(unique)} zero_drop={stable_zero_drop_count} "
+        f"published={len(uris)} avg_ms={report['avg_median_ms']} avg_jitter={report['avg_jitter_ms']}"
     )
     return 0
 

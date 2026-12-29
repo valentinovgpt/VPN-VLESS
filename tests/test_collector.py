@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timedelta, timezone
 import unittest
 
 import collector
@@ -57,6 +58,77 @@ class CollectorTests(unittest.TestCase):
                 "vless://uuid-2@example.org:8443#B",
             ],
         )
+
+    def test_stability_score_prefers_zero_drop_low_jitter_and_high_uptime(self) -> None:
+        stable = collector.stability_score(
+            [22.0, 24.0, 23.0],
+            rounds=3,
+            hist={"seen_runs": 5, "ok_runs": 5, "streak": 5},
+        )
+        spiky = collector.stability_score(
+            [15.0, 18.0, 260.0],
+            rounds=3,
+            hist={"seen_runs": 5, "ok_runs": 5, "streak": 5},
+        )
+        flaky_history = collector.stability_score(
+            [22.0, 24.0, 23.0],
+            rounds=3,
+            hist={"seen_runs": 6, "ok_runs": 3, "streak": 1},
+        )
+        dropped_now = collector.stability_score(
+            [10.0, 11.0],
+            rounds=3,
+            hist={"seen_runs": 5, "ok_runs": 5, "streak": 5},
+        )
+
+        # Tier 0 (no drops) always beats Tier 1 (dropped a round)
+        self.assertEqual(stable[0], 0)
+        self.assertEqual(dropped_now[0], 1)
+        self.assertLess((stable[0], stable[1]), (dropped_now[0], dropped_now[1]))
+        # Low jitter + high uptime beats spiky and historically flaky nodes
+        self.assertLess(stable[1], spiky[1])
+        self.assertLess(stable[1], flaky_history[1])
+
+    def test_update_history_tracks_streaks_and_prunes_old_entries(self) -> None:
+        now = datetime(2026, 12, 30, 0, 0, 0, tzinfo=timezone.utc)
+        old_time = (now - timedelta(days=10)).isoformat(timespec="seconds")
+        uri_ok = "vless://uuid-1@example.com:443?security=tls#OK"
+        uri_fail = "vless://uuid-2@example.org:443?security=tls#FAIL"
+
+        initial = {
+            "stale_node_hash": {
+                "seen_runs": 3,
+                "ok_runs": 3,
+                "streak": 3,
+                "ema_ms": 20.0,
+                "last_seen_utc": old_time,
+            },
+            collector.node_hash(uri_ok): {
+                "seen_runs": 2,
+                "ok_runs": 2,
+                "streak": 2,
+                "ema_ms": 30.0,
+                "last_seen_utc": now.isoformat(timespec="seconds"),
+            },
+            collector.node_hash(uri_fail): {
+                "seen_runs": 2,
+                "ok_runs": 2,
+                "streak": 2,
+                "ema_ms": 30.0,
+                "last_seen_utc": now.isoformat(timespec="seconds"),
+            },
+        }
+        updated = collector.update_history(
+            initial,
+            {uri_ok: [20.0, 22.0, 21.0], uri_fail: [20.0]},
+            rounds=3,
+            now_dt=now,
+        )
+        self.assertNotIn("stale_node_hash", updated)
+        self.assertEqual(updated[collector.node_hash(uri_ok)]["streak"], 3)
+        self.assertEqual(updated[collector.node_hash(uri_ok)]["ok_runs"], 3)
+        self.assertEqual(updated[collector.node_hash(uri_fail)]["streak"], 0)
+        self.assertEqual(updated[collector.node_hash(uri_fail)]["seen_runs"], 3)
 
 
 if __name__ == "__main__":
