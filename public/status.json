@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-29T21:58:07+00:00",
+  "updated_at_utc": "2026-12-29T21:59:31+00:00",
   "probe_mode": "xray-e2e",
   "sources_configured": 6,
   "sources_succeeded": 6,
@@ -9,24 +9,30 @@
   "free_workers_filtered": 38,
   "probed_candidates": 430,
   "probe_rounds": 3,
-  "stable_zero_drop_nodes": 0,
+  "stable_zero_drop_nodes": 83,
   "published": 20,
-  "probe_fallback_used": true,
-  "min_median_ms": null,
-  "avg_median_ms": null,
-  "avg_jitter_ms": null,
+  "probe_fallback_used": false,
+  "min_median_ms": 41.8,
+  "avg_median_ms": 228.9,
+  "avg_jitter_ms": 24.2,
   "xray_diag": {
-    "tcp_alive": 327,
-    "convertible": 324,
-    "batches_started": 0,
+    "tcp_alive": 322,
+    "convertible": 319,
+    "batches_started": 24,
     "xray_start_errors": [
-      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
-      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
-      "0 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
-      "0 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
-      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation."
+      "/tmpnh0cm7hl.json Format:json}\nFailed to start: main: failed to load config files: [/tmp/tmpnh0cm7hl.json] > infra/conf: failed to build outbound config with tag node_75 > infra/conf: failed to build stream settings for outbound detour > infra/conf: REALITY only supports RAW, XHTTP and gRPC for now.",
+      " platform for anti-censorship.\nFailed to start: main: failed to load config files: [/tmp/tmpsnkm2dhy.json] > infra/conf: failed to build outbound config with tag node_75 > infra/conf: failed to build stream settings for outbound detour > infra/conf: REALITY only supports RAW, XHTTP and gRPC for now.",
+      " platform for anti-censorship.\nFailed to start: main: failed to load config files: [/tmp/tmpaqi1r03t.json] > infra/conf: failed to build outbound config with tag node_75 > infra/conf: failed to build stream settings for outbound detour > infra/conf: REALITY only supports RAW, XHTTP and gRPC for now.",
+      "/tmp47uddei7.json Format:json}\nFailed to start: main: failed to load config files: [/tmp/tmp47uddei7.json] > infra/conf: failed to build outbound config with tag node_75 > infra/conf: failed to build stream settings for outbound detour > infra/conf: REALITY only supports RAW, XHTTP and gRPC for now.",
+      "P H2 & H3 as soon as possible.\nFailed to start: main: failed to load config files: [/tmp/tmpkaj7qnae.json] > infra/conf: failed to build outbound config with tag node_75 > infra/conf: failed to build stream settings for outbound detour > infra/conf: REALITY only supports RAW, XHTTP and gRPC for now."
     ],
-    "sample_probe_errors": []
+    "sample_probe_errors": [
+      "HTTPError: HTTP Error 503: Service Unavailable",
+      "HTTPError: HTTP Error 503: Service Unavailable",
+      "HTTPError: HTTP Error 503: Service Unavailable",
+      "HTTPError: HTTP Error 503: Service Unavailable",
+      "HTTPError: HTTP Error 503: Service Unavailable"
+    ]
   },
   "sources": [
     {
@@ -69,143 +75,243 @@
   "nodes": [
     {
       "index": 1,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 41.8,
+      "min_ms": 39.0,
+      "max_ms": 65.5,
+      "jitter_ms": 26.5,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 6.5
     },
     {
       "index": 2,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 112.3,
+      "min_ms": 112.0,
+      "max_ms": 117.1,
+      "jitter_ms": 5.1,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 45.0
     },
     {
       "index": 3,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 126.4,
+      "min_ms": 110.4,
+      "max_ms": 126.6,
+      "jitter_ms": 16.2,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 75.7
     },
     {
       "index": 4,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 123.5,
+      "min_ms": 105.1,
+      "max_ms": 124.4,
+      "jitter_ms": 19.3,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 77.4
     },
     {
       "index": 5,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 125.5,
+      "min_ms": 111.8,
+      "max_ms": 148.3,
+      "jitter_ms": 36.5,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 105.2
     },
     {
       "index": 6,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 163.8,
+      "min_ms": 160.6,
+      "max_ms": 173.2,
+      "jitter_ms": 12.6,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 107.7
     },
     {
       "index": 7,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 168.7,
+      "min_ms": 161.2,
+      "max_ms": 175.9,
+      "jitter_ms": 14.7,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 115.8
     },
     {
       "index": 8,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 64.8,
+      "min_ms": 43.1,
+      "max_ms": 145.6,
+      "jitter_ms": 102.5,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 143.6
     },
     {
       "index": 9,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 159.1,
+      "min_ms": 157.2,
+      "max_ms": 198.2,
+      "jitter_ms": 41.0,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 145.6
     },
     {
       "index": 10,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 120.8,
+      "min_ms": 110.1,
+      "max_ms": 179.8,
+      "jitter_ms": 69.7,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 150.4
     },
     {
       "index": 11,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 187.5,
+      "min_ms": 161.4,
+      "max_ms": 198.9,
+      "jitter_ms": 37.5,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 168.8
     },
     {
       "index": 12,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 220.2,
+      "min_ms": 216.9,
+      "max_ms": 237.5,
+      "jitter_ms": 20.6,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 176.1
     },
     {
       "index": 13,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 224.3,
+      "min_ms": 195.1,
+      "max_ms": 231.3,
+      "jitter_ms": 36.2,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 203.6
     },
     {
       "index": 14,
       "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 214.6,
+      "min_ms": 212.6,
+      "max_ms": 215.8,
+      "jitter_ms": 3.2,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 204.4
     },
     {
       "index": 15,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 403.2,
+      "min_ms": 400.2,
+      "max_ms": 406.6,
+      "jitter_ms": 6.4,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 337.8
     },
     {
       "index": 16,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 410.6,
+      "min_ms": 408.1,
+      "max_ms": 416.9,
+      "jitter_ms": 8.8,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 348.8
     },
     {
       "index": 17,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 421.6,
+      "min_ms": 421.0,
+      "max_ms": 425.0,
+      "jitter_ms": 4.0,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 352.6
     },
     {
       "index": 18,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 419.9,
+      "min_ms": 418.6,
+      "max_ms": 430.7,
+      "jitter_ms": 12.1,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 363.0
     },
     {
       "index": 19,
       "security": "reality",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "median_ms": 424.7,
+      "min_ms": 419.5,
+      "max_ms": 428.7,
+      "jitter_ms": 9.2,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 363.5
     },
     {
       "index": 20,
-      "security": "tls",
-      "median_ms": null,
-      "jitter_ms": null,
-      "probe_ok": "0/3"
+      "security": "reality",
+      "median_ms": 444.4,
+      "min_ms": 443.7,
+      "max_ms": 446.3,
+      "jitter_ms": 2.6,
+      "probe_ok": "3/3",
+      "streak": 1,
+      "uptime_pct": 100.0,
+      "score": 373.3
     }
   ]
 }
