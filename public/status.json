@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-29T21:56:21+00:00",
+  "updated_at_utc": "2026-12-29T21:58:07+00:00",
   "probe_mode": "xray-e2e",
   "sources_configured": 6,
   "sources_succeeded": 6,
@@ -19,7 +19,13 @@
     "tcp_alive": 327,
     "convertible": 324,
     "batches_started": 0,
-    "xray_start_errors": [],
+    "xray_start_errors": [
+      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
+      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
+      "0 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
+      "0 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation.",
+      "5 > infra/conf: failed to build outbound handler for protocol vless > common/errors: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\" (\"address\", \"port\", ... directly in \"settings\"). Please update your config(s) according to release note and documentation."
+    ],
     "sample_probe_errors": []
   },
   "sources": [
