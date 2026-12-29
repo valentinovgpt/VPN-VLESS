@@ -32,9 +32,9 @@ TIMEOUT = 15
 FETCH_RETRIES = 2
 HISTORY_RETENTION_DAYS = 7
 XRAY_TEST_URLS = (
-    "https://www.gstatic.com/generate_204",
-    "https://cp.cloudflare.com/generate_204",
-    "https://www.gstatic.com/generate_204",
+    "http://www.gstatic.com/generate_204",
+    "http://cp.cloudflare.com/generate_204",
+    "http://www.gstatic.com/generate_204",
 )
 UNSTABLE_FREE_SUFFIXES = (".workers.dev", ".pages.dev")
 
@@ -308,7 +308,7 @@ def _find_free_ports(count: int) -> list[int]:
     return ports
 
 
-def _http_probe_via_proxy(port: int, url: str, timeout: float) -> tuple[bool, float | None]:
+def _http_probe_via_proxy(port: int, url: str, timeout: float) -> tuple[bool, float | None, str]:
     proxy_url = f"http://127.0.0.1:{port}"
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
@@ -320,10 +320,10 @@ def _http_probe_via_proxy(port: int, url: str, timeout: float) -> tuple[bool, fl
             status = getattr(resp, "status", 200)
             if status in (200, 204):
                 ms = (time.perf_counter() - start) * 1000.0
-                return True, round(ms, 1)
-    except Exception:
-        pass
-    return False, None
+                return True, round(ms, 1), ""
+            return False, None, f"HTTP {status}"
+    except Exception as exc:
+        return False, None, f"{type(exc).__name__}: {str(exc)[:80]}"
 
 
 def _wait_for_port(port: int, proc: subprocess.Popen, timeout: float = 3.0) -> bool:
@@ -342,16 +342,18 @@ def _wait_for_port(port: int, proc: subprocess.Popen, timeout: float = 3.0) -> b
 def _run_xray_batch(
     xray_bin: str,
     batch: list[tuple[str, dict]],
+    base_port: int,
     timeout: float,
     rounds: int,
     round_delay: float,
+    diag: dict,
 ) -> dict[str, list[float]]:
-    """Start one Xray-core process for a batch of outbounds and run multi-round HTTPS checks."""
+    """Start one Xray-core process for a batch of outbounds and run multi-round HTTP-over-VLESS checks."""
     samples: dict[str, list[float]] = {uri: [] for uri, _ in batch}
     if not batch:
         return samples
 
-    ports = _find_free_ports(len(batch))
+    ports = [base_port + i for i in range(len(batch))]
     inbounds = []
     outbounds = []
     rules = []
@@ -379,7 +381,7 @@ def _run_xray_batch(
         port_by_uri[uri] = port
 
     config = {
-        "log": {"loglevel": "none"},
+        "log": {"loglevel": "error"},
         "inbounds": inbounds,
         "outbounds": outbounds,
         "routing": {"rules": rules},
@@ -393,22 +395,32 @@ def _run_xray_batch(
     try:
         proc = subprocess.Popen(
             [xray_bin, "run", "-c", cfg_path],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
         )
         if not _wait_for_port(ports[0], proc, timeout=3.0):
-            # Batch config failed to start (e.g., one malformed outbound). Split and retry.
+            err_msg = ""
             if proc.poll() is None:
                 proc.terminate()
-                proc.wait(timeout=3)
+                try:
+                    _, err_bytes = proc.communicate(timeout=2)
+                    err_msg = err_bytes.decode("utf-8", errors="replace").strip()[:200]
+                except Exception:
+                    proc.kill()
+            else:
+                _, err_bytes = proc.communicate(timeout=2)
+                err_msg = err_bytes.decode("utf-8", errors="replace").strip()[:200]
+            if err_msg and len(diag["xray_start_errors"]) < 5:
+                diag["xray_start_errors"].append(err_msg)
             if len(batch) > 1:
                 mid = len(batch) // 2
-                left = _run_xray_batch(xray_bin, batch[:mid], timeout, rounds, round_delay)
-                right = _run_xray_batch(xray_bin, batch[mid:], timeout, rounds, round_delay)
+                left = _run_xray_batch(xray_bin, batch[:mid], base_port, timeout, rounds, round_delay, diag)
+                right = _run_xray_batch(xray_bin, batch[mid:], base_port + mid, timeout, rounds, round_delay, diag)
                 samples.update(left)
                 samples.update(right)
             return samples
 
+        diag["batches_started"] += 1
         active = [uri for uri, _ in batch]
         for round_idx in range(max(1, rounds)):
             if not active:
@@ -424,10 +436,12 @@ def _run_xray_batch(
                 }
                 for future in concurrent.futures.as_completed(futures):
                     uri = futures[future]
-                    ok, latency = future.result()
+                    ok, latency, err = future.result()
                     if ok and latency is not None:
                         samples[uri].append(latency)
                         next_active.append(uri)
+                    elif err and len(diag["sample_probe_errors"]) < 5:
+                        diag["sample_probe_errors"].append(err)
             if round_idx == 0:
                 active = next_active
     finally:
@@ -452,11 +466,12 @@ def probe_candidates_xray(
     batch_size: int,
     rounds: int,
     round_delay: float,
-) -> dict[str, list[float]]:
-    """Pre-filter by fast TCP connect, then run real end-to-end HTTPS tests through Xray-core in parallel batches."""
+) -> tuple[dict[str, list[float]], dict]:
+    """Pre-filter by fast TCP connect, then run real end-to-end HTTP tests through Xray-core in parallel batches."""
+    diag: dict = {"tcp_alive": 0, "convertible": 0, "batches_started": 0, "xray_start_errors": [], "sample_probe_errors": []}
     samples: dict[str, list[float]] = {uri: [] for uri in candidates}
     if not candidates:
-        return samples
+        return samples, diag
 
     # Fast 1-round TCP pre-filter removes dead IPs before spawning Xray batches.
     tcp_alive: list[str] = []
@@ -466,26 +481,29 @@ def probe_candidates_xray(
             ok, _ = future.result()
             if ok:
                 tcp_alive.append(futures[future])
+    diag["tcp_alive"] = len(tcp_alive)
 
     convertible: list[tuple[str, dict]] = []
     for idx, uri in enumerate(tcp_alive):
         outbound = vless_to_xray_outbound(uri, tag=f"node_{idx}")
         if outbound is not None:
             convertible.append((uri, outbound))
+    diag["convertible"] = len(convertible)
 
     if not convertible:
-        return samples
+        return samples, diag
 
     step = max(1, batch_size)
     chunks = [convertible[offset : offset + step] for offset in range(0, len(convertible), step)]
+    # Assign strictly non-overlapping port ranges (25000 + batch_idx * (step + 5)) to each batch.
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(chunks))) as pool:
         batch_futures = [
-            pool.submit(_run_xray_batch, xray_bin, chunk, timeout, rounds, round_delay)
-            for chunk in chunks
+            pool.submit(_run_xray_batch, xray_bin, chunk, 25000 + i * (step + 5), timeout, rounds, round_delay, diag)
+            for i, chunk in enumerate(chunks)
         ]
         for future in concurrent.futures.as_completed(batch_futures):
             samples.update(future.result())
-    return samples
+    return samples, diag
 
 
 def probe_once_tcp(uri: str, timeout: float, check_tls: bool = False) -> tuple[bool, float | None]:
@@ -756,13 +774,14 @@ def main(argv: list[str] | None = None) -> int:
     stable_zero_drop_count = 0
     probe_mode = "skipped"
 
+    xray_diag: dict | None = None
     if args.no_tcp_check:
         for uri in candidates[: max(1, args.max_nodes)]:
             ranked.append((0, 0.0, uri, {"security": node_security(uri), "median_ms": None, "jitter_ms": None, "probe_ok": "skipped"}))
     else:
         if args.xray_bin:
             probe_mode = "xray-e2e"
-            samples = probe_candidates_xray(
+            samples, xray_diag = probe_candidates_xray(
                 args.xray_bin,
                 candidates,
                 timeout=args.timeout,
@@ -842,6 +861,7 @@ def main(argv: list[str] | None = None) -> int:
         "min_median_ms": min(medians) if medians else None,
         "avg_median_ms": round(sum(medians) / len(medians), 1) if medians else None,
         "avg_jitter_ms": round(sum(jitters) / len(jitters), 1) if jitters else None,
+        "xray_diag": xray_diag,
         "sources": source_stats,
         "nodes": [
             {"index": i + 1, **meta}
