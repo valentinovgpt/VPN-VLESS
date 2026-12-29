@@ -1,21 +1,20 @@
 {
-  "updated_at_utc": "2026-12-29T21:38:18+00:00",
+  "updated_at_utc": "2026-12-29T21:54:34+00:00",
+  "probe_mode": "xray-e2e",
   "sources_configured": 6,
   "sources_succeeded": 6,
   "collected_valid_total": 475,
   "duplicates_removed": 7,
   "collected_valid_unique": 468,
-  "probed_candidates": 468,
+  "free_workers_filtered": 38,
+  "probed_candidates": 430,
   "probe_rounds": 3,
-  "stable_zero_drop_nodes": 361,
+  "stable_zero_drop_nodes": 0,
   "published": 20,
-  "tcp_check_enabled": true,
-  "tls_check_enabled": false,
-  "tcp_check_fallback_used": false,
-  "min_median_ms": 6.3,
-  "avg_median_ms": 6.8,
-  "avg_jitter_ms": 1.3,
-  "note": "Multi-round TCP/TLS probing with historical uptime tracking; not a full Xray tunnel test.",
+  "probe_fallback_used": true,
+  "min_median_ms": null,
+  "avg_median_ms": null,
+  "avg_jitter_ms": null,
   "sources": [
     {
       "source": "https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/verified_configs.txt",
@@ -57,223 +56,143 @@
   "nodes": [
     {
       "index": 1,
-      "median_ms": 6.4,
-      "min_ms": 6.1,
-      "max_ms": 6.9,
-      "jitter_ms": 0.8,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": -0.4
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 2,
-      "median_ms": 6.7,
-      "min_ms": 6.1,
-      "max_ms": 6.8,
-      "jitter_ms": 0.7,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": -0.2
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 3,
-      "median_ms": 6.8,
-      "min_ms": 6.2,
-      "max_ms": 6.9,
-      "jitter_ms": 0.7,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": -0.2
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 4,
-      "median_ms": 6.6,
-      "min_ms": 6.5,
-      "max_ms": 7.5,
-      "jitter_ms": 1.0,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.1
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 5,
-      "median_ms": 6.8,
-      "min_ms": 6.2,
-      "max_ms": 7.1,
-      "jitter_ms": 0.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.2
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 6,
-      "median_ms": 6.7,
-      "min_ms": 6.6,
-      "max_ms": 7.7,
-      "jitter_ms": 1.1,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.3
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 7,
-      "median_ms": 6.6,
-      "min_ms": 6.4,
-      "max_ms": 7.6,
-      "jitter_ms": 1.2,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.4
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 8,
-      "median_ms": 7.1,
-      "min_ms": 6.7,
-      "max_ms": 7.6,
-      "jitter_ms": 0.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.4
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 9,
-      "median_ms": 6.8,
-      "min_ms": 6.2,
-      "max_ms": 7.3,
-      "jitter_ms": 1.1,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.4
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 10,
-      "median_ms": 7.2,
-      "min_ms": 7.0,
-      "max_ms": 7.9,
-      "jitter_ms": 0.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.6
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 11,
-      "median_ms": 6.9,
-      "min_ms": 6.5,
-      "max_ms": 7.7,
-      "jitter_ms": 1.2,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 0.7
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 12,
-      "median_ms": 7.0,
-      "min_ms": 6.3,
-      "max_ms": 7.8,
-      "jitter_ms": 1.5,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.2
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 13,
-      "median_ms": 6.9,
-      "min_ms": 6.2,
-      "max_ms": 7.9,
-      "jitter_ms": 1.7,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.4
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 14,
-      "median_ms": 6.5,
-      "min_ms": 5.9,
-      "max_ms": 7.9,
-      "jitter_ms": 2.0,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.5
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 15,
-      "median_ms": 7.7,
-      "min_ms": 7.7,
-      "max_ms": 8.9,
-      "jitter_ms": 1.2,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.5
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 16,
-      "median_ms": 6.3,
-      "min_ms": 6.3,
-      "max_ms": 8.5,
-      "jitter_ms": 2.2,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.6
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 17,
-      "median_ms": 6.7,
-      "min_ms": 6.7,
-      "max_ms": 8.6,
-      "jitter_ms": 1.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.6
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 18,
-      "median_ms": 6.8,
-      "min_ms": 6.1,
-      "max_ms": 8.0,
-      "jitter_ms": 1.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.6
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 19,
-      "median_ms": 7.4,
-      "min_ms": 7.0,
-      "max_ms": 8.5,
-      "jitter_ms": 1.5,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.7
+      "security": "reality",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     },
     {
       "index": 20,
-      "median_ms": 6.9,
-      "min_ms": 6.7,
-      "max_ms": 8.6,
-      "jitter_ms": 1.9,
-      "probe_ok": "3/3",
-      "streak": 1,
-      "uptime_pct": 100.0,
-      "score": 1.8
+      "security": "tls",
+      "median_ms": null,
+      "jitter_ms": null,
+      "probe_ok": "0/3"
     }
   ]
 }
