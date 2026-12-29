@@ -207,7 +207,7 @@ def vless_to_xray_outbound(uri: str, tag: str) -> dict | None:
         "encryption": params.get("encryption") or "none",
     }
     flow = params.get("flow", "").strip()
-    if flow:
+    if flow and network == "tcp" and security in {"tls", "reality"}:
         user["flow"] = flow
 
     stream: dict[str, object] = {
@@ -396,20 +396,20 @@ def _run_xray_batch(
         proc = subprocess.Popen(
             [xray_bin, "run", "-c", cfg_path],
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
         )
         if not _wait_for_port(ports[0], proc, timeout=3.0):
             err_msg = ""
             if proc.poll() is None:
                 proc.terminate()
                 try:
-                    _, err_bytes = proc.communicate(timeout=2)
-                    err_msg = err_bytes.decode("utf-8", errors="replace").strip()[:200]
+                    out_bytes, _ = proc.communicate(timeout=2)
+                    err_msg = out_bytes.decode("utf-8", errors="replace").strip()[-300:]
                 except Exception:
                     proc.kill()
             else:
-                _, err_bytes = proc.communicate(timeout=2)
-                err_msg = err_bytes.decode("utf-8", errors="replace").strip()[:200]
+                out_bytes, _ = proc.communicate(timeout=2)
+                err_msg = out_bytes.decode("utf-8", errors="replace").strip()[-300:]
             if err_msg and len(diag["xray_start_errors"]) < 5:
                 diag["xray_start_errors"].append(err_msg)
             if len(batch) > 1:
