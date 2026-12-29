@@ -2,6 +2,12 @@ name: Update VLESS subscriptions
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "config/sources.txt"
+      - "collector.py"
+      - ".github/workflows/update.yml"
   schedule:
     - cron: "17 */6 * * *"
 
