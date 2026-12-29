@@ -69,7 +69,9 @@ class CollectorTests(unittest.TestCase):
         assert out is not None
         self.assertEqual(out["streamSettings"]["security"], "reality")
         self.assertEqual(out["streamSettings"]["realitySettings"]["publicKey"], "TESTKEY")
-        self.assertEqual(out["settings"]["vnext"][0]["users"][0]["flow"], "xtls-rprx-vision")
+        self.assertEqual(out["settings"]["flow"], "xtls-rprx-vision")
+        self.assertEqual(out["settings"]["address"], "203.0.113.10")
+        self.assertEqual(out["settings"]["port"], 443)
 
         # Missing pbk for reality should be rejected
         bad_reality = "vless://11111111-1111-1111-1111-111111111111@203.0.113.10:443?security=reality#Bad"

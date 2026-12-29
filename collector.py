@@ -202,13 +202,15 @@ def vless_to_xray_outbound(uri: str, tag: str) -> dict | None:
     if security not in {"none", "tls", "reality"}:
         return None
 
-    user: dict[str, object] = {
+    settings: dict[str, object] = {
+        "address": host.strip("[]"),
+        "port": port,
         "id": uuid,
         "encryption": params.get("encryption") or "none",
     }
     flow = params.get("flow", "").strip()
     if flow and network == "tcp" and security in {"tls", "reality"}:
-        user["flow"] = flow
+        settings["flow"] = flow
 
     stream: dict[str, object] = {
         "network": "xhttp" if network == "splithttp" else network,
@@ -280,15 +282,7 @@ def vless_to_xray_outbound(uri: str, tag: str) -> dict | None:
     return {
         "tag": tag,
         "protocol": "vless",
-        "settings": {
-            "vnext": [
-                {
-                    "address": host.strip("[]"),
-                    "port": port,
-                    "users": [user],
-                }
-            ]
-        },
+        "settings": settings,
         "streamSettings": stream,
     }
 
